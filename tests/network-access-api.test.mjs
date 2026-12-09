@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync,rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createFileStockRepository } from '../src/domain/stock/file-repository.mjs';
+import { createLocalApi } from '../src/platform/local-api.mjs';
+import { createWebServer } from '../src/platform/web-server.mjs';
+test('network sharing is authenticated and QR is generated locally',async t=>{
+ const dir=mkdtempSync(path.join(os.tmpdir(),'almox-network-'));
+ const repository=createFileStockRepository({filePath:path.join(dir,'data.json')});
+ const server=createWebServer({host:'127.0.0.1',port:0,apiHandler:createLocalApi({repository,backupDir:path.join(dir,'backups'),networkStatus:()=>({links:[{name:'Wi-Fi',url:'http://192.168.1.9:4173'}]})})});
+ await server.start();t.after(async()=>{await server.stop();rmSync(dir,{recursive:true,force:true});});
+ const base='http://127.0.0.1:'+server.address().port;
+ const post=(p,body,token)=>fetch(base+p,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
+ assert.equal((await fetch(base+'/api/network/access')).status,401);
+ assert.equal((await post('/api/auth/bootstrap',{password:'SenhaForte123'})).status,201);
+ const {token}=await (await post('/api/auth/login',{login:'admin',password:'SenhaForte123'})).json();
+ const get=token=>fetch(base+'/api/network/access',{headers:{Authorization:'Bearer '+token}});
+ const response=await get(token);assert.equal(response.status,200);
+ const {links}=await response.json();assert.equal(links[0].url,'http://192.168.1.9:4173');assert.match(links[0].qr,/^data:image\/png;base64,/);
+ assert.equal((await post('/api/users',{name:'Leitor',login:'leitor',password:'SenhaForte123',role:'LEITURA'},token)).status,201);
+ const reader=await (await post('/api/auth/login',{login:'leitor',password:'SenhaForte123'})).json();
+ assert.equal((await get(reader.token)).status,403);
+});

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import bwipjs from 'bwip-js';
 import { DomainError } from '../domain/shared/domain-error.mjs';
 import { createCatalogService } from '../domain/catalog/catalog-service.mjs';
 import { createStockService } from '../domain/stock/stock-service.mjs';
@@ -23,7 +24,7 @@ function tokenFrom(req){const value=req.headers.authorization||'';if(value.start
 function isLoopback(req){const address=String(req.socket?.remoteAddress||'');return address==='127.0.0.1'||address==='::1'||address==='::ffff:127.0.0.1';}
 function statusFor(error){if(error.code==='PRODUCT_IN_USE')return 409;if(error.code==='AUTH_REQUIRED'||error.code==='INVALID_CREDENTIALS')return 401;if(error.code==='FORBIDDEN')return 403;if(error.code==='AUTH_THROTTLED')return 429;if(error.code==='PAYLOAD_TOO_LARGE'||error.code==='DOCUMENT_TOO_LARGE')return 413;if(error.code==='OCR_UNAVAILABLE'||error.code==='HARDWARE_UNAVAILABLE')return 503;if(/NOT_FOUND$/.test(error.code))return 404;return 400;}
 
-export function createLocalApi({repository,publish=async()=>{},backupDir=path.resolve('.data/backups'),documentDir=path.resolve('.data/documents'),ocrAdapter=null,hardwareAdapter=null,licenseControl=null}={}){
+export function createLocalApi({repository,publish=async()=>{},backupDir=path.resolve('.data/backups'),documentDir=path.resolve('.data/documents'),ocrAdapter=null,hardwareAdapter=null,licenseControl=null,networkStatus=()=>({links:[]})}={}){
   if(!repository)throw new TypeError('repository is required');
   const catalog=createCatalogService({repository});const stock=createStockService({repository,publish});const inventory=createInventoryService({repository,publish});const auth=createAuthService({repository});const management=createManagementService({repository});const costs=createCostService({repository});const purchasing=createPurchasingService({repository,stock,recordCost:(input)=>costs.recordReceipt(input)});const advanced=createAdvancedStockService({repository,stock});const wms=createWmsService({repository,stock});const backup=createBackupService({repository,backupDir});const extensions=createLocalApiExtensions({repository,auth,documentDir,ocrAdapter,hardwareAdapter});
   const license=licenseControl??{required:false,status:async()=>({required:false,active:true,offline:false})};
@@ -50,6 +51,17 @@ export function createLocalApi({repository,publish=async()=>{},backupDir=path.re
       if(req.method==='POST'&&pathname==='/api/auth/bootstrap'){if(!isLoopback(req))throw new DomainError('FORBIDDEN','initial administrator setup must be completed on the host PC');const body=await readJson(req);const user=auth.bootstrapAdmin(body.password);return sendJson(res,201,{user});}
       if(req.method==='POST'&&pathname==='/api/auth/login'){const body=await readJson(req);return sendJson(res,200,auth.authenticate(body.login,body.password));}
       const token=tokenFrom(req);
+      if(req.method==='GET'&&pathname==='/api/network/access'){
+        auth.require(token,'users.manage');
+        if(!isLoopback(req))return sendJson(res,403,{error:'FORBIDDEN',message:'Abra esta configuração no computador principal.'});
+        const {links}=networkStatus();
+        const items=await Promise.all(links.slice(0,16).map(async link=>{
+          let qr=null;
+          try{const png=await bwipjs.toBuffer({bcid:'qrcode',text:link.url,scale:4,padding:12});qr='data:image/png;base64,'+png.toString('base64');}catch{}
+          return {...link,qr};
+        }));
+        return sendJson(res,200,{links:items});
+      }
       if(req.method==='POST'&&pathname==='/api/auth/logout'){auth.session(token);auth.logout(token);return sendJson(res,200,{ok:true});}
       if(req.method==='GET'&&pathname==='/api/auth/me')return sendJson(res,200,auth.session(token));
       if(req.method==='GET'&&pathname==='/api/bootstrap'){const actor=auth.require(token,'stock.view');return sendJson(res,200,bootstrap(actor));}

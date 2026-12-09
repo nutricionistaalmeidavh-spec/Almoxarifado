@@ -268,3 +268,28 @@ setInterval(async()=>{
   }catch{}finally{polling=false;}
 },15000);
 start();
+
+async function loadNetworkAccess(){
+  const feedback=$('#network-feedback'), links=$('#network-links'), button=$('#network-refresh');
+  links.replaceChildren();
+  if(state.user?.role!=='ADMIN'){feedback.textContent='Solicite o endereço ao administrador do sistema.';return;}
+  if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)){feedback.textContent='Abra esta aba no computador principal para copiar o endereço.';return;}
+  feedback.textContent='Procurando endereços na rede…';button.disabled=true;
+  try{
+    const result=await request('/api/network/access');
+    if(!result.links.length){feedback.textContent='Nenhum endereço de rede privada encontrado. Conecte este PC ao Wi-Fi ou cabo da empresa e tente novamente.';return;}
+    feedback.textContent='Endereço encontrado. Abra-o no outro aparelho para confirmar a conexão.';
+    for(const item of result.links){
+      const section=document.createElement('div');section.className='panel stack';
+      const label=document.createElement('label');label.textContent=item.name;
+      const field=document.createElement('input');field.type='text';field.readOnly=true;field.value=item.url;field.setAttribute('aria-label','Endereço de acesso');
+      const copy=document.createElement('button');copy.type='button';copy.className='btn secondary';copy.textContent='Copiar link';
+      copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(item.url);feedback.textContent='Link copiado! Envie para o outro computador.';}catch{field.focus();field.select();if(document.execCommand('copy'))feedback.textContent='Link copiado!';else feedback.textContent='Endereço selecionado. Pressione Ctrl+C para copiar.';}});
+      section.append(label,field,copy);
+      if(item.qr){const image=document.createElement('img');image.src=item.qr;image.alt='QR Code do endereço de acesso';image.width=144;image.height=144;section.append(image);}
+      links.append(section);
+    }
+  }catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+}
+$('#network-refresh').addEventListener('click',loadNetworkAccess);
+document.querySelector('[data-settings-target="network"]').addEventListener('click',loadNetworkAccess);

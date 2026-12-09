@@ -288,3 +288,6 @@ Junto ao instalador podem ser fornecidos:
 - `release-manifest.json` — versão, commit, tamanho e hash do artefato.
 
 Esses arquivos permitem conferir que o instalador recebido é exatamente o artefato aprovado no processo de release.
+
+## Compartilhar o almoxarifado na rede (1.0.5)
+No computador principal, entre como administrador e abra Configurações > Rede e Desktop. O endereço privado e QR Code aparecem automaticamente; use Copiar link ou Atualizar endereço (Mostrar endereço de acesso) e abra o link no segundo aparelho na mesma rede. Não instale outra base. Cada usuário entra com seu próprio login. Mantenha o principal aberto. Se o Windows solicitar, autorize somente rede privada; não desative o firewall. A detecção não garante conectividade de outro dispositivo. Não publique o endereço na internet.

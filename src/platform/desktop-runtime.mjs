@@ -4,6 +4,7 @@ import { createDesktopShellManifest } from '@artisys/desktop-shell';
 import { createSqliteStockRepository } from '../domain/stock/sqlite-repository.mjs';
 import { createBackupService } from '../domain/backup/backup-service.mjs';
 import { createLocalApi } from './local-api.mjs';
+import { networkAccess } from './network-access.mjs';
 import { createWebServer } from './web-server.mjs';
 import { createAlmoxarifadoCommercialLicense } from './commercial-license.mjs';
 import { createHardwareAdapter } from './hardware-adapter.mjs';
@@ -41,7 +42,7 @@ export function createAlmoxarifadoDesktopRuntime({dataDir=path.resolve('.data'),
     if(currentSettings.backup.enabled!==false)stopAutomaticBackup=backup.startAutomatic({intervalMs:Number(currentSettings.backup.intervalMs??86_400_000)});
     const hardwareAdapter=dependencies.hardwareAdapter??await loadHardwareAdapter();
     const ocrAdapter=dependencies.ocrAdapter??createOcrAdapter({providers:dependencies.ocrProviders??{}});
-    const api=(dependencies.createLocalApi??createLocalApi)({repository,backupDir:paths.backups,documentDir:paths.documents,ocrAdapter,hardwareAdapter,licenseControl});
+    const api=(dependencies.createLocalApi??createLocalApi)({repository,backupDir:paths.backups,documentDir:paths.documents,ocrAdapter,hardwareAdapter,licenseControl,networkStatus:()=>networkAccess(address())});
     server=(dependencies.createWebServer??createWebServer)({host:currentSettings.host,port:currentSettings.port,apiHandler:api});
     try{await server.start();const current=address();log('runtime.started',{host:current?.address??currentSettings.host,port:current?.port??currentSettings.port,database:'sqlite'});return current;}
     catch(error){stopAutomaticBackup?.();stopAutomaticBackup=null;repository?.close?.();repository=null;server=null;log('runtime.start_failed',{code:error?.code??'ERROR',message:String(error?.message??error)});throw error;}
