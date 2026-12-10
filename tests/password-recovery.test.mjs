@@ -28,3 +28,28 @@ test('somente administrador redefine senha de outro usuário',()=>{
   assert.throws(()=>auth.session(op.token));
   assert.equal(auth.authenticate('op','NovaSenha12345').user.id,user.id);
 });
+
+test('SQLite existente preserva produtos e saldos após redefinir e reabrir',async()=>{
+  const {mkdtempSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const {createSqliteStockRepository}=await import('../src/domain/stock/sqlite-repository.mjs');
+  const dir=mkdtempSync(join(tmpdir(),'almox-recovery-'));
+  const dbPath=join(dir,'almox.sqlite');
+  let repository=createSqliteStockRepository({dbPath});
+  try{
+    createAuthService({repository}).bootstrapAdmin('Anterior12345');
+    repository.saveProduct({id:'p1',sku:'P1',name:'Produto existente',unit:'UN',active:true});
+    repository.setBalance('p1','main',17);
+    repository.close();repository=createSqliteStockRepository({dbPath});
+    const before=repository.exportState();
+    createAuthService({repository}).recoverLocalAdmin('NovaSenha12345');
+    repository.close();repository=createSqliteStockRepository({dbPath});
+    const after=repository.exportState();
+    const {users:oldUsers,...oldStock}=before;
+    const {users:newUsers,...newStock}=after;
+    assert.deepEqual(newStock,oldStock);
+    assert.equal(newUsers[0].id,oldUsers[0].id);
+    assert.equal(createAuthService({repository}).authenticate('admin','NovaSenha12345').user.id,'local-admin');
+  }finally{repository.close();rmSync(dir,{recursive:true,force:true});}
+});
