@@ -66,6 +66,7 @@ export function createLocalApi({repository,publish=async()=>{},backupDir=path.re
       if(req.method==='GET'&&pathname==='/api/auth/me')return sendJson(res,200,auth.session(token));
       if(req.method==='GET'&&pathname==='/api/bootstrap'){const actor=auth.require(token,'stock.view');return sendJson(res,200,bootstrap(actor));}
       if(req.method==='GET'&&pathname==='/api/changes'){auth.require(token,'stock.view');return sendJson(res,200,{revision:repository.revision?.()??null});}
+      if(req.method==='POST'&&pathname==='/api/users/password'){auth.require(token,'users.manage');const body=await readJson(req);return sendJson(res,200,{user:auth.resetUserPassword(token,body.userId,body.password)});}
       if(req.method==='POST'&&pathname==='/api/users'){const body=await readJson(req);const user=auth.createUser(token,body);return sendJson(res,201,{user});}
 
       const productAction=pathname.match(/^\/api\/catalog\/products\/([^/]+)$/);
