@@ -21,12 +21,11 @@ async function recoverPassword(){
     if(auth.needsBootstrap())throw new Error('Configure a senha na tela de primeiro acesso.');
     const backup=createBackupService({repository:runtime.repository,backupDir:runtime.paths.backups});
     // A confirmação é nativa; nenhum endpoint HTTP permite esta operação.
-    await backup.createBackup();
+    backup.create('pre-password-recovery');
     const password='Arti-'+randomBytes(12).toString('hex');
     const user=auth.recoverLocalAdmin(password);
     await dialog.showMessageBox(mainWindow,{type:'info',title:'Senha redefinida',message:'Anote sua nova senha antes de fechar.',detail:'Usuário: '+user.login+'\nNova senha: '+password+'\nApós entrar, altere a senha em Configurações > Usuários.',buttons:['Entendi'],noLink:true});
-    await mainWindow.webContents.session.clearStorageData({storages:['localstorage']});
-    await mainWindow.reload();
+    mainWindow.reload();
   }catch(error){await dialog.showMessageBox(mainWindow,{type:'error',title:'Recuperação não concluída',message:'Não foi possível concluir a recuperação.',detail:String(error?.message??error)});}
   finally{recovering=false;}
 }
