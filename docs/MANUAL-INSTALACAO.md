@@ -291,3 +291,6 @@ Esses arquivos permitem conferir que o instalador recebido é exatamente o artef
 
 ## Compartilhar o almoxarifado na rede (1.0.5)
 No computador principal, entre como administrador e abra Configurações > Rede e Desktop. O endereço privado e QR Code aparecem automaticamente; use Copiar link ou Atualizar endereço (Mostrar endereço de acesso) e abra o link no segundo aparelho na mesma rede. Não instale outra base. Cada usuário entra com seu próprio login. Mantenha o principal aberto. Se o Windows solicitar, autorize somente rede privada; não desative o firewall. A detecção não garante conectividade de outro dispositivo. Não publique o endereço na internet.
+
+## Esqueci minha senha (1.0.6)
+Instale a versão nova por cima da anterior, usando a mesma conta Windows. No aplicativo do computador principal, abra **Acesso > Esqueci minha senha / Recuperar administrador**, confirme e anote a nova senha mostrada. O sistema cria um backup antes da alteração e não modifica produtos, saldos ou movimentações. Entre com a nova senha; se desejar alterá-la, use Configurações > Usuários. Funcionários devem solicitar a redefinição ao administrador. A recuperação pelo menu nativo está disponível apenas para quem tem acesso à conta Windows que hospeda a base.
