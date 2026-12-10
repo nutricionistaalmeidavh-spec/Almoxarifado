@@ -33,11 +33,30 @@ export function createAuthService({ repository, now = () => Date.now(), tokenFac
     const session = sessions.get(token);
     if (!session) throw new DomainError('AUTH_REQUIRED', 'authentication required');
     const user = repository.getUser(session.userId);
-    if (!user || user.active === false) { sessions.delete(token); throw new DomainError('AUTH_REQUIRED', 'authentication required'); }
+    if (!user || user.active === false || session.passwordHash !== user.passwordHash) { sessions.delete(token); throw new DomainError('AUTH_REQUIRED', 'authentication required'); }
     return user;
   };
 
+  function replacePassword(user,password) {
+    if (!user || user.active === false) throw new DomainError('INVALID_INPUT','Usuário não encontrado ou inativo.');
+    if(typeof password!=='string'||password.length<10||password.length>256) throw new DomainError('WEAK_PASSWORD','A senha deve ter entre 10 e 256 caracteres.');
+    const passwordSalt=randomBytes(16).toString('hex');
+    const saved=repository.saveUser({...user,passwordSalt,passwordHash:derive(password,passwordSalt)});
+    failures.delete(normalizeLogin(user.login));
+    for(const [token,session] of sessions) if(session.userId===user.id) sessions.delete(token);
+    return publicUser(saved);
+  }
   return {
+    // Apenas para o processo principal do Desktop, nunca exposto pela API HTTP.
+    recoverLocalAdmin(password) {
+      const admin=repository.getUser('local-admin')??repository.listUsers().find(user=>user.role==='ADMIN');
+      if(!admin||admin.role!=='ADMIN'||!admin.passwordHash) throw new DomainError('INVALID_INPUT','Administrador já configurado não encontrado.');
+      return replacePassword(admin,password);
+    },
+    resetUserPassword(actorToken,userId,password) {
+      this.require(actorToken,'users.manage');
+      return replacePassword(repository.getUser(userId),password);
+    },
     needsBootstrap() {
       const admin = repository.getUser('local-admin') ?? repository.listUsers().find((user) => user.role === 'ADMIN');
       return !admin?.passwordHash;
@@ -65,7 +84,7 @@ export function createAuthService({ repository, now = () => Date.now(), tokenFac
       failures.delete(key);
       const token = tokenFactory();
       const expiresAt = now() + sessionTtlMs;
-      sessions.set(token, { userId: user.id, expiresAt });
+      sessions.set(token, { userId: user.id, expiresAt, passwordHash: user.passwordHash });
       return { token, expiresAt, user: publicUser(user), permissions: permissionsForRole(user.role) };
     },
     logout(token) { sessions.delete(token); },
